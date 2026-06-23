@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Ledger — Executive KPI Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root{
+    --ink:#15140F;
+    --ink-raised:#1C1A14;
+    --ink-line:#332F24;
+    --parchment:#EDE8DC;
+    --parchment-dim:#A8A296;
+    --parchment-faint:#6E695C;
+    --ember:#C2581F;
+    --ember-dim:#7A3A14;
+    --moss:#7C9468;
+    --moss-dim:#445239;
+    --serif:'Source Serif 4', Georgia, serif;
+    --sans:'Inter', -apple-system, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--ink);
+    color:var(--parchment);
+    font-family:var(--sans);
+    -webkit-font-smoothing:antialiased;
+  }
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);}
+  a{color:var(--ember);text-decoration:none;}
+
+  .shell{
+    max-width:1100px;
+    margin:0 auto;
+    padding:32px 24px 80px;
+  }
+
+  header.masthead{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    border-bottom:1px solid var(--ink-line);
+    padding-bottom:20px;
+    margin-bottom:28px;
+    flex-wrap:wrap;
+    gap:12px;
+  }
+  .masthead-title{
+    font-family:var(--serif);
+    font-size:30px;
+    font-weight:600;
+    letter-spacing:0.5px;
+    margin:0;
+  }
+  .masthead-sub{
+    font-size:13px;
+    color:var(--parchment-dim);
+    margin-top:4px;
+    letter-spacing:0.3px;
+  }
+  .week-range{
+    text-align:right;
+  }
+  .week-range .label{
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:1.5px;
+    color:var(--parchment-faint);
+  }
+  .week-range .value{
+    font-family:var(--serif);
+    font-size:17px;
+    margin-top:2px;
+  }
+
+  .stat-strip{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:1px;
+    background:var(--ink-line);
+    border:1px solid var(--ink-line);
+    margin-bottom:28px;
+  }
+  .stat{
+    background:var(--ink-raised);
+    padding:18px 20px;
+  }
+  .stat .label{
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:1.2px;
+    color:var(--parchment-faint);
+    margin-bottom:6px;
+  }
+  .stat .value{
+    font-family:var(--serif);
+    font-size:28px;
+    font-weight:500;
+  }
+  .stat.accent .value{color:var(--ember);}
+
+  .chart-block{
+    border:1px solid var(--ink-line);
+    background:var(--ink-raised);
+    padding:20px 20px 8px;
+    margin-bottom:28px;
+    position:relative;
+    height:200px;
+  }
+
+  .grid{
+    display:grid;
+    grid-template-columns:120px 1fr;
+    gap:24px;
+  }
+  @media (max-width:680px){
+    .grid{grid-template-columns:1fr;}
+    .day-rail{
+      display:flex;
+      overflow-x:auto;
+      gap:6px;
+      padding-bottom:4px;
+    }
+  }
+
+  .day-rail{
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+  }
+  .day-btn{
+    background:none;
+    border:1px solid transparent;
+    border-left:2px solid transparent;
+    color:var(--parchment-dim);
+    font-family:var(--sans);
+    font-size:14px;
+    text-align:left;
+    padding:10px 12px;
+    cursor:pointer;
+    border-radius:0;
+    white-space:nowrap;
+  }
+  .day-btn:hover{color:var(--parchment);}
+  .day-btn.active{
+    color:var(--parchment);
+    border-left-color:var(--ember);
+    background:var(--ink-raised);
+  }
+  .day-btn .kpi-pill{
+    display:block;
+    font-size:11px;
+    color:var(--parchment-faint);
+    margin-top:2px;
+  }
+
+  .day-panel{
+    border:1px solid var(--ink-line);
+    background:var(--ink-raised);
+    padding:24px;
+    min-height:420px;
+  }
+  .day-panel-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:18px;
+    flex-wrap:wrap;
+    gap:10px;
+  }
+  .day-panel-head h2{
+    font-family:var(--serif);
+    font-size:22px;
+    font-weight:500;
+    margin:0;
+  }
+
+  .interrupt-control{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    font-size:13px;
+    color:var(--parchment-dim);
+  }
+  .interrupt-control button{
+    background:none;
+    border:1px solid var(--ink-line);
+    color:var(--parchment);
+    width:26px;
+    height:26px;
+    cursor:pointer;
+    font-size:14px;
+    line-height:1;
+  }
+  .interrupt-control button:hover{border-color:var(--parchment-faint);}
+  .interrupt-val{min-width:14px;text-align:center;color:var(--parchment);font-weight:500;}
+
+  .task-row{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    padding:11px 4px;
+    border-bottom:1px solid var(--ink-line);
+    cursor:pointer;
+  }
+  .task-row:last-child{border-bottom:none;}
+
+  .mark{
+    width:18px;
+    height:18px;
+    flex:none;
+    border:1px solid var(--parchment-faint);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    position:relative;
+  }
+  .mark.nn{border-color:var(--ember-dim);}
+  .mark.checked{
+    background:var(--moss-dim);
+    border-color:var(--moss);
+  }
+  .mark.nn.checked{
+    background:var(--ember-dim);
+    border-color:var(--ember);
+  }
+  .mark.checked::after{
+    content:'';
+    width:8px;
+    height:8px;
+    background:var(--parchment);
+    display:block;
+  }
+  .mark.nn::before{
+    content:'';
+    position:absolute;
+    left:-9px;
+    top:50%;
+    transform:translateY(-50%);
+    width:2px;
+    height:14px;
+    background:var(--ember-dim);
+  }
+
+  .task-label{
+    flex:1;
+    font-size:14.5px;
+  }
+  .task-label .tag{
+    display:inline-block;
+    font-size:10px;
+    text-transform:uppercase;
+    letter-spacing:0.8px;
+    color:var(--ember);
+    margin-right:8px;
+    vertical-align:1px;
+  }
+  .task-weight{
+    font-size:12px;
+    color:var(--parchment-faint);
+    font-family:var(--serif);
+  }
+
+  .panel-footer{
+    margin-top:18px;
+    padding-top:14px;
+    border-top:1px solid var(--ink-line);
+    font-size:12px;
+    color:var(--parchment-faint);
+    display:flex;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:8px;
+  }
+
+  .toolbar{
+    display:flex;
+    justify-content:flex-end;
+    margin-bottom:14px;
+    gap:8px;
+  }
+  .toolbar button{
+    background:none;
+    border:1px solid var(--ink-line);
+    color:var(--parchment-dim);
+    font-family:var(--sans);
+    font-size:12px;
+    padding:7px 14px;
+    cursor:pointer;
+  }
+  .toolbar button:hover{color:var(--parchment);border-color:var(--parchment-faint);}
+
+  footer.colophon{
+    margin-top:48px;
+    padding-top:18px;
+    border-top:1px solid var(--ink-line);
+    font-size:11px;
+    color:var(--parchment-faint);
+    text-align:center;
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <h1 class="sr-only">The Ledger: a weekly executive KPI dashboard tracking ten operational pillars with a daily checklist, interruption logger, and live KPI percentage chart</h1>
+
+  <header class="masthead">
+    <div>
+      <p class="masthead-title">The Ledger</p>
+      <p class="masthead-sub">Executive operating record — ten pillars, one schedule</p>
+    </div>
+    <div class="week-range">
+      <div class="label">Week of</div>
+      <div class="value" id="week-label">Mon Jun 22 – Sun Jun 28</div>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <button id="reset-btn">Reset week</button>
+  </div>
+
+  <div class="stat-strip">
+    <div class="stat accent">
+      <div class="label">Today's KPI</div>
+      <div class="value" id="today-kpi">—</div>
+    </div>
+    <div class="stat">
+      <div class="label">Week average</div>
+      <div class="value" id="week-kpi">—</div>
+    </div>
+    <div class="stat">
+      <div class="label">Points logged today</div>
+      <div class="value" id="points-done">—</div>
+    </div>
+    <div class="stat">
+      <div class="label">Interruptions today</div>
+      <div class="value" id="interrupt-count">0</div>
+    </div>
+  </div>
+
+  <div class="chart-block">
+    <canvas id="kpi-chart" role="img" aria-label="Line chart of daily KPI percentage, Monday through Sunday"></canvas>
+  </div>
+
+  <div class="grid">
+    <nav class="day-rail" id="day-rail" aria-label="Day selector"></nav>
+
+    <section class="day-panel">
+      <div class="day-panel-head">
+        <h2 id="day-title">Monday</h2>
+        <div class="interrupt-control">
+          <span>Interruptions</span>
+          <button data-delta="-1" aria-label="Decrease interruptions">−</button>
+          <span class="interrupt-val" id="interrupt-val">0</span>
+          <button data-delta="1" aria-label="Increase interruptions">+</button>
+        </div>
+      </div>
+
+      <div id="task-list"></div>
+
+      <div class="panel-footer">
+        <span>Daily KPI % = (points done ÷ points planned × 100) − (interruptions × 2)</span>
+        <span>Saved automatically to this browser</span>
+      </div>
+    </section>
+  </div>
+
+  <footer class="colophon">
+    Local data only — this record lives in your browser's storage on this device. Clearing browser data will clear the ledger.
+  </footer>
+</div>
+
+<script>
+const DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const DAY_FULL = {Mon:'Monday',Tue:'Tuesday',Wed:'Wednesday',Thu:'Thursday',Fri:'Friday',Sat:'Saturday',Sun:'Sunday'};
+
+const TASKS = {
+  Mon: [
+    ['Bible study 4:00 AM',4,true],['GLT — assign Monday prayer leader',2,false],['Project: practical block AM',6,true],['Project: theoretical block PM',6,true],
+    ['Book reading, 40 min',3,false],['SLSTI Foundation, 40 min',3,false],['Voice training',2,false],['Personal prayer 9:00 PM',4,true],['Bello Hall daily follow-up (5 members)',3,false],['GLT daily follow-up (2 students)',2,false],['Family call (if due)',1,false]
+  ],
+  Tue: [
+    ['Bible study 4:00 AM',4,true],['Project: practical block AM',6,true],['Project: theoretical block PM',6,true],['Book reading, 40 min',3,false],
+    ['SLSTI Foundation, 40 min',3,false],['Voice training',2,false],['Personal prayer 9:00 PM',4,true],['Bello Hall daily follow-up (5 members)',3,false],['GLT daily follow-up (2 students)',2,false],['Family call (if due)',1,false]
+  ],
+  Wed: [
+    ['Bible study 4:00 AM',4,true],['GLT — assign Friday prayer leader',2,false],['GLT executive prayers 9:10 PM',4,true],['Project: practical block AM',5,true],
+    ['Project: theoretical block PM',5,true],['Book reading, 40 min',3,false],['SLSTI Foundation, 40 min',3,false],['Voice training',2,false],['Bello Hall daily follow-up (5 members)',3,false],['GLT daily follow-up (2 students)',2,false],['Family call (if due)',1,false]
+  ],
+  Thu: [
+    ['Bible study 4:00 AM',4,true],['Co-labourers leaders meeting 9:00 PM',4,true],['Project: practical block AM',6,true],['Project: theoretical block PM',5,true],
+    ['Book reading, 40 min',3,false],['SLSTI Foundation, 40 min',3,false],['Voice training',2,false],['Bello Hall daily follow-up (5 members)',3,false],['GLT daily follow-up (2 students)',2,false],['Family call (if due)',1,false]
+  ],
+  Fri: [
+    ['Bello Hall general meeting 5:00 AM',5,true],['GLT general meeting 5:45 PM',4,true],['Project: practical block AM',5,true],['Project: theoretical block PM',5,true],
+    ['Book reading, 40 min',3,false],['SLSTI Foundation, 40 min',3,false],['Voice training',2,false],['Personal prayer 9:00 PM',4,true],['Bello Hall daily follow-up (5 members)',3,false],['GLT daily follow-up (2 students)',2,false],['Vigil (1st Friday only)',5,true]
+  ],
+  Sat: [
+    ['Bible study 4:00 AM',4,true],['Assign next Friday teacher (Bello Hall)',3,false],['Community evangelism 5:00 PM (biweekly)',4,false],['Book reading, 40 min',3,false],
+    ['SLSTI Foundation, 40 min',3,false],['Voice training',2,false],['Personal prayer 9:00 PM',4,true],['Bello Hall daily follow-up (5 members)',3,false],['GLT daily follow-up (2 students)',2,false],['Family call (if due)',1,false],['Finance planning (monthly)',2,false]
+  ],
+  Sun: [
+    ['Bible study 4:00 AM',4,true],['Book reading, 40 min',3,false],['SLSTI Foundation, 40 min',3,false],['Voice training',2,false],['Personal prayer 9:00 PM',4,true],
+    ['Bello Hall daily follow-up (5 members)',3,false],['GLT daily follow-up (2 students)',2,false],['Family call (if due)',1,false],['Weekly retrospective debrief',5,false],['Rest / recovery block',3,false]
+  ]
+};
+
+let state = {};
+let currentDay = 'Mon';
+const STORAGE_KEY = 'the-ledger-week-state-v1';
+
+function defaultDayState(day){
+  const tasks = {};
+  TASKS[day].forEach((t,i)=>{ tasks[i] = false; });
+  return { tasks, interruptions: 0 };
+}
+
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) throw new Error('empty');
+    state = JSON.parse(raw);
+  }catch(e){
+    state = {};
+  }
+  DAYS.forEach(d=>{ if(!state[d]) state[d] = defaultDayState(d); });
+  saveState();
+}
+
+function saveState(){
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+  catch(e){ console.error('save failed', e); }
+}
+
+function dayPoints(day){
+  const total = TASKS[day].reduce((s,t)=>s+t[1],0);
+  const done = TASKS[day].reduce((s,t,i)=> state[day].tasks[i] ? s+t[1] : s, 0);
+  return {total, done};
+}
+
+function dayKpi(day){
+  const {total, done} = dayPoints(day);
+  if(total === 0) return 0;
+  const raw = (done/total*100) - (state[day].interruptions*2);
+  return Math.max(0, Math.round(raw));
+}
+
+function renderRail(){
+  const wrap = document.getElementById('day-rail');
+  wrap.innerHTML = '';
+  DAYS.forEach(d=>{
+    const btn = document.createElement('button');
+    btn.className = 'day-btn' + (d===currentDay ? ' active' : '');
+    btn.innerHTML = DAY_FULL[d] + '<span class="kpi-pill">' + dayKpi(d) + '% complete</span>';
+    btn.onclick = ()=>{ currentDay = d; renderAll(); };
+    wrap.appendChild(btn);
+  });
+}
+
+function renderTaskList(){
+  document.getElementById('day-title').textContent = DAY_FULL[currentDay];
+  document.getElementById('interrupt-val').textContent = state[currentDay].interruptions;
+  const list = document.getElementById('task-list');
+  list.innerHTML = '';
+  TASKS[currentDay].forEach((t,i)=>{
+    const [label, weight, isAnchor] = t;
+    const row = document.createElement('div');
+    row.className = 'task-row';
+    const checked = !!state[currentDay].tasks[i];
+    row.innerHTML =
+      '<div class="mark' + (isAnchor?' nn':'') + (checked?' checked':'') + '"></div>' +
+      '<div class="task-label">' + (isAnchor ? '<span class="tag">Anchor</span>' : '') + label + '</div>' +
+      '<div class="task-weight">' + weight + ' pt</div>';
+    row.onclick = ()=>{
+      state[currentDay].tasks[i] = !state[currentDay].tasks[i];
+      saveState();
+      renderTaskList();
+      renderMetrics();
+      renderRail();
+      renderChart();
+    };
+    list.appendChild(row);
+  });
+}
+
+function renderMetrics(){
+  const {total, done} = dayPoints(currentDay);
+  document.getElementById('today-kpi').textContent = dayKpi(currentDay) + '%';
+  document.getElementById('points-done').textContent = done + ' / ' + total;
+  document.getElementById('interrupt-count').textContent = state[currentDay].interruptions;
+  const avg = Math.round(DAYS.reduce((s,d)=> s+dayKpi(d),0) / DAYS.length);
+  document.getElementById('week-kpi').textContent = avg + '%';
+}
+
+let chart;
+function renderChart(){
+  const ctx = document.getElementById('kpi-chart');
+  const data = DAYS.map(d=>dayKpi(d));
+  if(chart){ chart.data.datasets[0].data = data; chart.update(); return; }
+  chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: DAYS.map(d=>DAY_FULL[d]),
+      datasets: [{
+        label: 'Daily KPI %',
+        data: data,
+        borderColor: '#C2581F',
+        backgroundColor: 'rgba(194,88,31,0.12)',
+        fill: true,
+        tension: 0.2,
+        pointRadius: 4,
+        pointBackgroundColor: '#C2581F',
+        pointBorderColor: '#15140F'
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        y: { min:0, max:100, ticks:{ color:'#A8A296', callback:(v)=>v+'%' }, grid:{ color:'#332F24' } },
+        x: { ticks:{ color:'#A8A296' }, grid:{ display:false } }
+      },
+      plugins: { legend: { display: false } }
+    }
+  });
+}
+
+function renderAll(){
+  renderRail();
+  renderTaskList();
+  renderMetrics();
+  renderChart();
+}
+
+document.querySelectorAll('.interrupt-control button').forEach(btn=>{
+  btn.onclick = (e)=>{
+    e.stopPropagation();
+    const delta = parseInt(btn.dataset.delta);
+    state[currentDay].interruptions = Math.max(0, state[currentDay].interruptions + delta);
+    saveState();
+    renderTaskList();
+    renderMetrics();
+    renderRail();
+    renderChart();
+  };
+});
+
+document.getElementById('reset-btn').onclick = ()=>{
+  if(!confirm('Reset all tasks and interruptions for the week? This cannot be undone.')) return;
+  DAYS.forEach(d=> state[d] = defaultDayState(d));
+  saveState();
+  renderAll();
+};
+
+loadState();
+renderAll();
+</script>
+</body>
+</html>
